@@ -3314,9 +3314,58 @@ function _setCloudStatus(msg) {
 <script>
 
 /* ================================
-   MMORPG PROGRESSION LAYER
-   (Non-destructive extension)
+   MMORPG PROGRESSION LAYER v2
+   (Fully wired integration)
 ================================ */
+
+/* ---------- INJECT UI STYLES ---------- */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+    #mmo-hud{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:rgba(5,8,18,0.92);border:2px solid #1a2a4a;border-top:none;padding:4px 14px 5px;z-index:11;pointer-events:all;text-align:center;min-width:180px;cursor:pointer;}
+    #mmo-map-name{font-family:'Press Start 2P',monospace;font-size:5px;color:#44ddcc;letter-spacing:1px;margin-bottom:3px;}
+    #mmo-level-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+    #mmo-level-text{font-family:'Press Start 2P',monospace;font-size:5px;color:#ffcc44;white-space:nowrap;}
+    #mmo-exp-wrap{flex:1;height:3px;background:#0a1020;border:1px solid #1a2a3a;}
+    #mmo-exp-fill{height:100%;background:#44ddcc;width:0%;transition:width 0.4s;}
+    #mmo-diamonds{font-family:'Press Start 2P',monospace;font-size:5px;color:#cc44ff;white-space:nowrap;}
+    #mmo-map-modal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;background:#050810;border:2px solid #44ddcc;padding:14px;z-index:40;text-align:center;}
+    #mmo-map-modal h3{font-family:'Press Start 2P',monospace;font-size:7px;color:#44ddcc;margin-bottom:10px;letter-spacing:2px;}
+    .mmo-map-btn{width:100%;display:flex;justify-content:space-between;align-items:center;padding:5px 8px;margin:2px 0;background:#070c18;border:2px solid #1a2a4a;color:#8aacca;font-family:'Press Start 2P',monospace;font-size:5px;cursor:pointer;}
+    .mmo-map-btn:hover:not(:disabled){background:#0e1830;border-color:#44ddcc;color:#44ddcc;}
+    .mmo-map-btn.active{border-color:#ffcc44;color:#ffcc44;background:#0e1400;}
+    .mmo-map-btn:disabled{opacity:0.3;cursor:not-allowed;}
+    .mmo-map-close{margin-top:8px;padding:5px 14px;background:#070c18;border:2px solid #1a2a4a;color:#446677;font-family:'Press Start 2P',monospace;font-size:5px;cursor:pointer;}
+    .mmo-map-close:hover{border-color:#44ddcc;color:#44ddcc;}
+  `;
+  document.head.appendChild(s);
+})();
+
+/* ---------- INJECT UI HTML ---------- */
+(function(){
+  // EXP / map hud below wave-ui
+  const hud = document.createElement('div');
+  hud.id = 'mmo-hud';
+  hud.title = 'Click to change map';
+  hud.innerHTML = `
+    <div id="mmo-map-name">STARTER PLAINS</div>
+    <div id="mmo-level-row">
+      <span id="mmo-level-text">LVL 1</span>
+      <div id="mmo-exp-wrap"><div id="mmo-exp-fill"></div></div>
+      <span id="mmo-diamonds">💎 0</span>
+    </div>
+  `;
+  document.body.appendChild(hud);
+
+  // Map selector modal
+  const modal = document.createElement('div');
+  modal.id = 'mmo-map-modal';
+  modal.innerHTML = '<h3>⚔ WORLD MAP</h3><div id="mmo-map-list"></div><button class="mmo-map-close" id="mmo-map-close">— CLOSE —</button>';
+  document.body.appendChild(modal);
+
+  document.getElementById('mmo-hud').onclick = () => openMapModal();
+  document.getElementById('mmo-map-close').onclick = () => { document.getElementById('mmo-map-modal').style.display='none'; };
+})();
 
 /* ---------- PLAYER SYSTEM ---------- */
 
@@ -3325,16 +3374,21 @@ const PlayerProgression = {
   exp: 0,
   expToNext(level){
     const BASE = 60;
-    return Math.floor(BASE * Math.pow(level,2.5));
+    return Math.floor(BASE * Math.pow(level, 2.5));
   },
   gainExp(amount){
+    if(amount <= 0) return;
     this.exp += amount;
-
+    let leveled = false;
     while(this.exp >= this.expToNext(this.level)){
       this.exp -= this.expToNext(this.level);
       this.level++;
-      console.log("LEVEL UP →",this.level);
+      leveled = true;
+      showMessage(`⬆ LEVEL UP! You are now Level ${this.level}!`, true);
+      spawnFloatText(window.innerWidth/2, window.innerHeight/2 - 60, `LVL UP → ${this.level}`, '#44ddcc', 11);
+      _mmoCheckMapUnlock();
     }
+    _mmoUpdateHUD();
   }
 };
 
@@ -3342,296 +3396,214 @@ const PlayerProgression = {
 /* ---------- WORLD MAP SYSTEM ---------- */
 
 const WorldMaps = {
-
-  currentMap:"starter",
-
-  maps:{
-
-    starter:{
-      name:"Starter Plains",
-      levelMin:1,
-      levelMax:10,
-      monsters:["slime","wolf"],
-      spawnRate:2500,
-      maxMonsters:10
-    },
-
-    goblin:{
-      name:"Goblin Forest",
-      levelMin:10,
-      levelMax:20,
-      monsters:["goblin","archerGoblin"],
-      spawnRate:2200,
-      maxMonsters:12
-    },
-
-    orc:{
-      name:"Orc Territory",
-      levelMin:20,
-      levelMax:35,
-      monsters:["orc","orcWarrior"],
-      spawnRate:2000,
-      maxMonsters:14
-    },
-
-    cemetery:{
-      name:"Dark Cemetery",
-      levelMin:35,
-      levelMax:50,
-      monsters:["skeleton","ghost"],
-      spawnRate:1800,
-      maxMonsters:14
-    },
-
-    ruins:{
-      name:"Ancient Ruins",
-      levelMin:50,
-      levelMax:65,
-      monsters:["golem","guardian"],
-      spawnRate:1600,
-      maxMonsters:16
-    },
-
-    dragonValley:{
-      name:"Dragon Valley",
-      levelMin:65,
-      levelMax:80,
-      monsters:["drake","dragonling"],
-      spawnRate:1500,
-      maxMonsters:18
-    },
-
-    abyss:{
-      name:"Abyss Lands",
-      levelMin:80,
-      levelMax:120,
-      monsters:["demon","abyssKnight"],
-      spawnRate:1300,
-      maxMonsters:20
+  currentMap: "starter",
+  maps: {
+    starter:     { name:"Starter Plains",  levelMin:1,  levelMax:10,  levelReq:1,   expMult:1.0,  diamondBonus:1  },
+    goblin:      { name:"Goblin Forest",   levelMin:10, levelMax:20,  levelReq:10,  expMult:1.4,  diamondBonus:2  },
+    orc:         { name:"Orc Territory",   levelMin:20, levelMax:35,  levelReq:20,  expMult:1.8,  diamondBonus:3  },
+    cemetery:    { name:"Dark Cemetery",   levelMin:35, levelMax:50,  levelReq:35,  expMult:2.3,  diamondBonus:5  },
+    ruins:       { name:"Ancient Ruins",   levelMin:50, levelMax:65,  levelReq:50,  expMult:2.8,  diamondBonus:8  },
+    dragonValley:{ name:"Dragon Valley",   levelMin:65, levelMax:80,  levelReq:65,  expMult:3.5,  diamondBonus:12 },
+    abyss:       { name:"Abyss Lands",     levelMin:80, levelMax:120, levelReq:80,  expMult:4.5,  diamondBonus:20 }
+  },
+  setMap(key){
+    const map = this.maps[key];
+    if(!map) return;
+    if(PlayerProgression.level < map.levelReq){
+      showMessage(`⛔ Need Level ${map.levelReq} to enter ${map.name}!`);
+      return;
     }
-
-  }
-
+    this.currentMap = key;
+    document.getElementById('mmo-map-modal').style.display = 'none';
+    showMessage(`🗺 Moved to ${map.name}!`, true);
+    _mmoUpdateHUD();
+  },
+  current(){ return this.maps[this.currentMap]; }
 };
 
+/* ---------- EXP + MODIFIER ---------- */
 
-/* ---------- EXP CALCULATION ---------- */
-
-function calculateMonsterEXP(monsterLevel){
-
-  const base = 10;
-
-  return Math.floor(base * monsterLevel * monsterLevel);
-
+function calculateMonsterEXP(wave){
+  return Math.floor(10 * Math.pow(wave || 1, 1.6));
 }
-
-
-/* ---------- LEVEL DIFFERENCE MODIFIER ---------- */
 
 function expModifier(playerLvl, monsterLvl){
-
   const diff = monsterLvl - playerLvl;
-
   if(diff <= -10) return 0.1;
-  if(diff <= -5) return 0.5;
-  if(diff === 0) return 1;
-  if(diff >= 3) return 1.2;
-  if(diff >= 5) return 1.5;
-
+  if(diff <= -5)  return 0.5;
+  if(diff >= 5)   return 1.5;
+  if(diff >= 3)   return 1.2;
   return 1;
-
 }
-
-
-/* ---------- ITEM DROP TABLE ---------- */
-
-const DropTables = {
-
-  slime:[
-    {item:"gold",chance:.6},
-    {item:"smallPotion",chance:.2}
-  ],
-
-  goblin:[
-    {item:"gold",chance:.7},
-    {item:"dagger",chance:.08},
-    {item:"scroll",chance:.05}
-  ],
-
-  orc:[
-    {item:"gold",chance:.75},
-    {item:"axe",chance:.06},
-    {item:"armor",chance:.04}
-  ]
-
-};
-
-
-function rollDrop(monster){
-
-  const table = DropTables[monster] || [];
-
-  const drops=[];
-
-  table.forEach(d=>{
-    if(Math.random()<d.chance){
-      drops.push(d.item);
-    }
-  });
-
-  return drops;
-
-}
-
-
-/* ---------- CLASS GACHA SYSTEM ---------- */
-
-const Classes = {
-
-  pool:[
-    {name:"Knight",rarity:"Common",atk:5,def:10},
-    {name:"Warrior",rarity:"Common",atk:8,def:6},
-    {name:"Archer",rarity:"Rare",atk:12,def:3},
-    {name:"Mage",rarity:"Heroic",atk:15,def:2},
-    {name:"Phantom",rarity:"Epic",atk:22,def:4},
-    {name:"Dragon Knight",rarity:"Legendary",atk:40,def:20}
-  ]
-
-};
-
-const PlayerClasses=[];
-
-function summonClass(){
-
-  const roll=Math.random();
-
-  let rarity="Common";
-
-  if(roll>.95)rarity="Legendary"
-  else if(roll>.85)rarity="Epic"
-  else if(roll>.7)rarity="Heroic"
-  else if(roll>.5)rarity="Rare"
-
-  const candidates = Classes.pool.filter(c=>c.rarity===rarity);
-
-  const result = candidates[Math.floor(Math.random()*candidates.length)];
-
-  PlayerClasses.push(result);
-
-  return result;
-
-}
-
-
-/* ---------- CLASS FUSION ---------- */
-
-function fuseClasses(){
-
-  const counts={};
-
-  PlayerClasses.forEach(c=>{
-    counts[c.name]=(counts[c.name]||0)+1;
-  });
-
-  Object.keys(counts).forEach(name=>{
-
-    if(counts[name]>=3){
-
-      console.log("Fusion triggered for",name);
-
-    }
-
-  });
-
-}
-
-
-/* ---------- AGATHION SYSTEM ---------- */
-
-const Agathions=[
-
-  {name:"Fairy",bonus:{exp:1.1}},
-  {name:"Dragon Spirit",bonus:{atk:10}},
-  {name:"Treasure Imp",bonus:{loot:1.2}}
-
-];
-
-let equippedAgathion=null;
-
-
-/* ---------- FIELD BOSS SYSTEM ---------- */
-
-const FieldBoss = {
-
-  bossAlive:false,
-  spawnInterval:1800000, // 30 min
-
-  spawn(){
-
-    this.bossAlive=true;
-
-    console.log("FIELD BOSS SPAWNED");
-
-  },
-
-  kill(){
-
-    this.bossAlive=false;
-
-    Economy.diamonds+=50;
-
-    console.log("FIELD BOSS DEFEATED +50 Diamonds");
-
-  }
-
-};
-
-
-setInterval(()=>{
-
-  if(!FieldBoss.bossAlive){
-    FieldBoss.spawn();
-  }
-
-},FieldBoss.spawnInterval);
-
-
 
 /* ---------- DIAMOND ECONOMY ---------- */
 
-const Economy={
-
-  diamonds:0,
-
+const Economy = {
+  diamonds: 0,
   addDiamonds(n){
-    this.diamonds+=n;
+    this.diamonds += n;
+    _mmoUpdateHUD();
+    spawnFloatText(window.innerWidth/2 + 70, 70, `+${n}💎`, '#cc44ff', 8);
   }
-
 };
 
+/* ---------- AGATHIONS ---------- */
 
-/* ---------- AFK FARM LOOP ---------- */
+const Agathions = [
+  {name:"Fairy",        bonus:{exp:1.1}},
+  {name:"Dragon Spirit",bonus:{atk:10}},
+  {name:"Treasure Imp", bonus:{loot:1.2}}
+];
+let equippedAgathion = null;
 
-setInterval(()=>{
+/* ---------- CLASS GACHA ---------- */
 
-  const map = WorldMaps.maps[WorldMaps.currentMap];
+const Classes = {
+  pool:[
+    {name:"Knight",       rarity:"Common",    atk:5,  def:10},
+    {name:"Warrior",      rarity:"Common",    atk:8,  def:6},
+    {name:"Archer",       rarity:"Rare",      atk:12, def:3},
+    {name:"Mage",         rarity:"Heroic",    atk:15, def:2},
+    {name:"Phantom",      rarity:"Epic",      atk:22, def:4},
+    {name:"Dragon Knight",rarity:"Legendary", atk:40, def:20}
+  ]
+};
+const PlayerClasses = [];
+function summonClass(){
+  const roll = Math.random();
+  let rarity = "Common";
+  if(roll > .95) rarity = "Legendary";
+  else if(roll > .85) rarity = "Epic";
+  else if(roll > .7)  rarity = "Heroic";
+  else if(roll > .5)  rarity = "Rare";
+  const candidates = Classes.pool.filter(c => c.rarity === rarity);
+  const result = candidates[Math.floor(Math.random() * candidates.length)];
+  if(result){ PlayerClasses.push(result); fuseClasses(); }
+  return result;
+}
+function fuseClasses(){
+  const counts = {};
+  PlayerClasses.forEach(c => { counts[c.name] = (counts[c.name]||0)+1; });
+  Object.keys(counts).forEach(name => {
+    if(counts[name] >= 3){
+      showMessage(`⚗ FUSION! ${name} × 3 combined into a stronger form!`, true);
+    }
+  });
+}
 
-  if(!map) return;
+/* ---------- FIELD BOSS ---------- */
 
-  const monsterLevel = Math.floor(
-    Math.random()*(map.levelMax-map.levelMin)+map.levelMin
-  );
+const FieldBoss = {
+  bossAlive: false,
+  kill(){
+    this.bossAlive = false;
+    const reward = WorldMaps.current().diamondBonus * 5;
+    Economy.addDiamonds(reward);
+    showMessage(`🔥 FIELD BOSS SLAIN! +${reward} Diamonds!`, true);
+  }
+};
 
-  const baseEXP = calculateMonsterEXP(monsterLevel);
+/* ---------- HUD UPDATE ---------- */
 
-  const finalEXP = baseEXP * expModifier(PlayerProgression.level,monsterLevel);
+function _mmoUpdateHUD(){
+  const map = WorldMaps.current();
+  const lvl = PlayerProgression.level;
+  const exp = PlayerProgression.exp;
+  const toNext = PlayerProgression.expToNext(lvl);
+  const pct = Math.min(100, (exp / toNext) * 100);
+  const el = (id) => document.getElementById(id);
+  if(el('mmo-map-name'))   el('mmo-map-name').textContent = map ? map.name.toUpperCase() : '';
+  if(el('mmo-level-text')) el('mmo-level-text').textContent = `LVL ${lvl}`;
+  if(el('mmo-exp-fill'))   el('mmo-exp-fill').style.width = pct + '%';
+  if(el('mmo-diamonds'))   el('mmo-diamonds').textContent = `💎 ${Economy.diamonds}`;
+}
 
-  PlayerProgression.gainExp(finalEXP);
+/* ---------- MAP UNLOCK CHECKER ---------- */
 
-},3000);
+function _mmoCheckMapUnlock(){
+  const lvl = PlayerProgression.level;
+  Object.entries(WorldMaps.maps).forEach(([key, map]) => {
+    if(lvl === map.levelReq && key !== 'starter'){
+      showMessage(`🗺 NEW ZONE UNLOCKED: ${map.name}! (Click map bar to travel)`, true);
+    }
+  });
+  // Auto-advance to next map if still on starter and high enough
+  const cur = WorldMaps.current();
+  if(cur && lvl >= cur.levelMax){
+    const keys = Object.keys(WorldMaps.maps);
+    const curIdx = keys.indexOf(WorldMaps.currentMap);
+    const nextKey = keys[curIdx + 1];
+    if(nextKey && PlayerProgression.level >= WorldMaps.maps[nextKey].levelReq){
+      WorldMaps.setMap(nextKey);
+    }
+  }
+}
 
+/* ---------- MAP MODAL ---------- */
 
-console.log("MMORPG progression module loaded");
+function openMapModal(){
+  const list = document.getElementById('mmo-map-list');
+  if(!list) return;
+  list.innerHTML = '';
+  Object.entries(WorldMaps.maps).forEach(([key, map]) => {
+    const locked = PlayerProgression.level < map.levelReq;
+    const active = WorldMaps.currentMap === key;
+    const btn = document.createElement('button');
+    btn.className = 'mmo-map-btn' + (active ? ' active' : '');
+    btn.disabled = locked;
+    btn.innerHTML = `<span>${map.name}</span><span style="color:${locked?'#443322':active?'#ffcc44':'#44ddcc'}">${locked ? '🔒 Lv'+map.levelReq : active ? '◀ HERE' : 'Lv'+map.levelReq+'+'}</span>`;
+    btn.onclick = () => WorldMaps.setMap(key);
+    list.appendChild(btn);
+  });
+  document.getElementById('mmo-map-modal').style.display = 'block';
+}
+
+/* ---------- HOOK INTO Monster._die ---------- */
+
+(function(){
+  const _origDie = Monster.prototype._die;
+  Monster.prototype._die = function(){
+    _origDie.call(this);
+
+    // Award EXP based on wave number + current map multiplier
+    const map = WorldMaps.current();
+    const expMult = (map ? map.expMult : 1) * (equippedAgathion?.bonus?.exp || 1);
+    const monsterLvl = Math.max(1, Math.floor(WaveSystem.waveNumber * 1.2));
+    const baseExp = calculateMonsterEXP(WaveSystem.waveNumber);
+    const finalExp = Math.floor(baseExp * expModifier(PlayerProgression.level, monsterLvl) * expMult);
+    PlayerProgression.gainExp(finalExp);
+
+    // Boss kill: field boss + diamond reward
+    if(this.type === 'boss'){
+      FieldBoss.kill();
+      const dBonus = map ? map.diamondBonus : 1;
+      Economy.addDiamonds(dBonus);
+    }
+
+    // Gacha drop chance on elite/boss
+    if((this.type === 'boss' || this.type === 'elite') && Math.random() < 0.4){
+      const cls = summonClass();
+      if(cls) showMessage(`✨ CLASS DROP: [${cls.rarity}] ${cls.name}! ATK+${cls.atk} DEF+${cls.def}`);
+    }
+  };
+})();
+
+/* ---------- HOOK INTO WaveSystem.endWave ---------- */
+
+(function(){
+  const _origEnd = WaveSystem.endWave.bind(WaveSystem);
+  WaveSystem.endWave = function(){
+    _origEnd();
+    const map = WorldMaps.current();
+    const bonus = map ? map.diamondBonus : 1;
+    Economy.addDiamonds(bonus);
+  };
+})();
+
+/* ---------- INIT ---------- */
+
+_mmoUpdateHUD();
+console.log("MMORPG progression layer v2 loaded — fully wired.");
 
 </script>
 </body>
