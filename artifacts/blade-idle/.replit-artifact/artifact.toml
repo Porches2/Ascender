@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Blade Idle"
+version = "1.0.0"
+id = "artifacts/blade-idle"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 23334
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/blade-idle run dev"
+
+[services.env]
+PORT = "23334"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/blade-idle", "run", "build"]
+publicDir = "artifacts/blade-idle/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
