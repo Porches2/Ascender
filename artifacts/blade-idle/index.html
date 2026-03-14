@@ -393,6 +393,8 @@ body{background:var(--bg);color:#8aacca;font-family:var(--font);overflow:hidden;
     Sign in with Google
   </button>
   <p style="font-size:5px;color:#223344;">Your save is stored securely in the cloud</p>
+  <button id="btn-play-guest" style="background:none;border:1px solid #1a2a4a;color:#446677;font-family:var(--font);font-size:5px;padding:6px 14px;cursor:pointer;margin-top:4px;letter-spacing:1px;">▶ PLAY WITHOUT SAVING</button>
+  <p id="auth-error-msg" style="display:none;font-family:var(--font);font-size:5px;color:#ff4444;text-align:center;line-height:2;max-width:260px;"></p>
 </div>
 
 <!-- ── USER BAR (shown when logged in) ── -->
@@ -3091,6 +3093,26 @@ const _db   = firebase.firestore();
 let _currentUser = null;
 let _cloudSaveTimer = null;
 
+let _guestMode = false;
+
+function _showAuthError(msg) {
+  const el = document.getElementById('auth-error-msg');
+  if (el) { el.style.display = 'block'; el.innerHTML = msg; }
+}
+
+function _enterGuestMode() {
+  _guestMode = true;
+  document.getElementById('auth-overlay').style.display = 'none';
+  const loaded = loadGame();
+  if (!loaded) {
+    G.resources.gold = 200;
+    spawnHero('warrior'); spawnHero('warrior'); spawnHero('rogue');
+    showMessage('⚔ Welcome to Blade Idle!', true);
+    addEvoLog('Adventure begins!');
+  }
+  updateUI(); updateHeroBar();
+}
+
 // ── Handle redirect result on page load ───────
 _auth.getRedirectResult().then(result => {
   if (result && result.user) {
@@ -3098,14 +3120,33 @@ _auth.getRedirectResult().then(result => {
   }
 }).catch(err => {
   console.error('Redirect result error:', err);
+  if (err.code === 'auth/unauthorized-domain') {
+    _showAuthError('This domain is not authorized in Firebase.<br>Click "Play without saving" to continue.');
+  }
 });
+
+// ── Guest / play without saving ───────────────
+document.getElementById('btn-play-guest').onclick = _enterGuestMode;
 
 // ── Login button ──────────────────────────────
 document.getElementById('btn-google-login').onclick = () => {
   const provider = new firebase.auth.GoogleAuthProvider();
-  _auth.signInWithRedirect(provider).catch(err => {
+  _auth.signInWithPopup(provider).catch(err => {
     console.error('Login failed:', err);
-    alert('Login failed: ' + err.message);
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user') {
+      // Fall back to redirect if popup is blocked
+      _auth.signInWithRedirect(provider).catch(err2 => {
+        if (err2.code === 'auth/unauthorized-domain') {
+          _showAuthError('Domain not authorized. Add this domain to Firebase Console,<br>or click "Play without saving" below.');
+        } else {
+          _showAuthError('Sign in failed. Try "Play without saving" instead.');
+        }
+      });
+    } else if (err.code === 'auth/unauthorized-domain') {
+      _showAuthError('Domain not authorized. Add this domain to Firebase Console,<br>or click "Play without saving" below.');
+    } else {
+      _showAuthError('Sign in failed: ' + err.message);
+    }
   });
 };
 
