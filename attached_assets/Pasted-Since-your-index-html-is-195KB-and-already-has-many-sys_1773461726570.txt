@@ -1,0 +1,354 @@
+Since your index.html is ~195KB and already has many systems, the safest approach is not rewriting the file, but adding a modular MMORPG layer on top of it. 
+
+This keeps all of these untouched:
+	•	✅ login / Firebase auth stepflow
+	•	✅ wallet / session logic
+	•	✅ sprite rendering
+	•	✅ animation frames
+	•	✅ canvas game loop
+	•	✅ current art style
+
+Instead we inject a progression module that adds:
+	•	Level cap 120+
+	•	Multi-map world
+	•	Monster scaling
+	•	Drop tables
+	•	Class gacha
+	•	Agathion companions
+	•	Fusion system
+	•	Field boss timers
+	•	Diamond economy
+	•	AFK farming loop
+
+
+1️⃣ Add This Block Before </body>
+
+Paste this entire script below before the closing </body> of this html file
+
+
+<script>
+
+/* ================================
+   MMORPG PROGRESSION LAYER
+   (Non-destructive extension)
+================================ */
+
+/* ---------- PLAYER SYSTEM ---------- */
+
+const PlayerProgression = {
+  level: 1,
+  exp: 0,
+  expToNext(level){
+    const BASE = 60;
+    return Math.floor(BASE * Math.pow(level,2.5));
+  },
+  gainExp(amount){
+    this.exp += amount;
+
+    while(this.exp >= this.expToNext(this.level)){
+      this.exp -= this.expToNext(this.level);
+      this.level++;
+      console.log("LEVEL UP →",this.level);
+    }
+  }
+};
+
+
+/* ---------- WORLD MAP SYSTEM ---------- */
+
+const WorldMaps = {
+
+  currentMap:"starter",
+
+  maps:{
+
+    starter:{
+      name:"Starter Plains",
+      levelMin:1,
+      levelMax:10,
+      monsters:["slime","wolf"],
+      spawnRate:2500,
+      maxMonsters:10
+    },
+
+    goblin:{
+      name:"Goblin Forest",
+      levelMin:10,
+      levelMax:20,
+      monsters:["goblin","archerGoblin"],
+      spawnRate:2200,
+      maxMonsters:12
+    },
+
+    orc:{
+      name:"Orc Territory",
+      levelMin:20,
+      levelMax:35,
+      monsters:["orc","orcWarrior"],
+      spawnRate:2000,
+      maxMonsters:14
+    },
+
+    cemetery:{
+      name:"Dark Cemetery",
+      levelMin:35,
+      levelMax:50,
+      monsters:["skeleton","ghost"],
+      spawnRate:1800,
+      maxMonsters:14
+    },
+
+    ruins:{
+      name:"Ancient Ruins",
+      levelMin:50,
+      levelMax:65,
+      monsters:["golem","guardian"],
+      spawnRate:1600,
+      maxMonsters:16
+    },
+
+    dragonValley:{
+      name:"Dragon Valley",
+      levelMin:65,
+      levelMax:80,
+      monsters:["drake","dragonling"],
+      spawnRate:1500,
+      maxMonsters:18
+    },
+
+    abyss:{
+      name:"Abyss Lands",
+      levelMin:80,
+      levelMax:120,
+      monsters:["demon","abyssKnight"],
+      spawnRate:1300,
+      maxMonsters:20
+    }
+
+  }
+
+};
+
+
+/* ---------- EXP CALCULATION ---------- */
+
+function calculateMonsterEXP(monsterLevel){
+
+  const base = 10;
+
+  return Math.floor(base * monsterLevel * monsterLevel);
+
+}
+
+
+/* ---------- LEVEL DIFFERENCE MODIFIER ---------- */
+
+function expModifier(playerLvl, monsterLvl){
+
+  const diff = monsterLvl - playerLvl;
+
+  if(diff <= -10) return 0.1;
+  if(diff <= -5) return 0.5;
+  if(diff === 0) return 1;
+  if(diff >= 3) return 1.2;
+  if(diff >= 5) return 1.5;
+
+  return 1;
+
+}
+
+
+/* ---------- ITEM DROP TABLE ---------- */
+
+const DropTables = {
+
+  slime:[
+    {item:"gold",chance:.6},
+    {item:"smallPotion",chance:.2}
+  ],
+
+  goblin:[
+    {item:"gold",chance:.7},
+    {item:"dagger",chance:.08},
+    {item:"scroll",chance:.05}
+  ],
+
+  orc:[
+    {item:"gold",chance:.75},
+    {item:"axe",chance:.06},
+    {item:"armor",chance:.04}
+  ]
+
+};
+
+
+function rollDrop(monster){
+
+  const table = DropTables[monster] || [];
+
+  const drops=[];
+
+  table.forEach(d=>{
+    if(Math.random()<d.chance){
+      drops.push(d.item);
+    }
+  });
+
+  return drops;
+
+}
+
+
+/* ---------- CLASS GACHA SYSTEM ---------- */
+
+const Classes = {
+
+  pool:[
+    {name:"Knight",rarity:"Common",atk:5,def:10},
+    {name:"Warrior",rarity:"Common",atk:8,def:6},
+    {name:"Archer",rarity:"Rare",atk:12,def:3},
+    {name:"Mage",rarity:"Heroic",atk:15,def:2},
+    {name:"Phantom",rarity:"Epic",atk:22,def:4},
+    {name:"Dragon Knight",rarity:"Legendary",atk:40,def:20}
+  ]
+
+};
+
+const PlayerClasses=[];
+
+function summonClass(){
+
+  const roll=Math.random();
+
+  let rarity="Common";
+
+  if(roll>.95)rarity="Legendary"
+  else if(roll>.85)rarity="Epic"
+  else if(roll>.7)rarity="Heroic"
+  else if(roll>.5)rarity="Rare"
+
+  const candidates = Classes.pool.filter(c=>c.rarity===rarity);
+
+  const result = candidates[Math.floor(Math.random()*candidates.length)];
+
+  PlayerClasses.push(result);
+
+  return result;
+
+}
+
+
+/* ---------- CLASS FUSION ---------- */
+
+function fuseClasses(){
+
+  const counts={};
+
+  PlayerClasses.forEach(c=>{
+    counts[c.name]=(counts[c.name]||0)+1;
+  });
+
+  Object.keys(counts).forEach(name=>{
+
+    if(counts[name]>=3){
+
+      console.log("Fusion triggered for",name);
+
+    }
+
+  });
+
+}
+
+
+/* ---------- AGATHION SYSTEM ---------- */
+
+const Agathions=[
+
+  {name:"Fairy",bonus:{exp:1.1}},
+  {name:"Dragon Spirit",bonus:{atk:10}},
+  {name:"Treasure Imp",bonus:{loot:1.2}}
+
+];
+
+let equippedAgathion=null;
+
+
+/* ---------- FIELD BOSS SYSTEM ---------- */
+
+const FieldBoss = {
+
+  bossAlive:false,
+  spawnInterval:1800000, // 30 min
+
+  spawn(){
+
+    this.bossAlive=true;
+
+    console.log("FIELD BOSS SPAWNED");
+
+  },
+
+  kill(){
+
+    this.bossAlive=false;
+
+    Economy.diamonds+=50;
+
+    console.log("FIELD BOSS DEFEATED +50 Diamonds");
+
+  }
+
+};
+
+
+setInterval(()=>{
+
+  if(!FieldBoss.bossAlive){
+    FieldBoss.spawn();
+  }
+
+},FieldBoss.spawnInterval);
+
+
+
+/* ---------- DIAMOND ECONOMY ---------- */
+
+const Economy={
+
+  diamonds:0,
+
+  addDiamonds(n){
+    this.diamonds+=n;
+  }
+
+};
+
+
+/* ---------- AFK FARM LOOP ---------- */
+
+setInterval(()=>{
+
+  const map = WorldMaps.maps[WorldMaps.currentMap];
+
+  if(!map) return;
+
+  const monsterLevel = Math.floor(
+    Math.random()*(map.levelMax-map.levelMin)+map.levelMin
+  );
+
+  const baseEXP = calculateMonsterEXP(monsterLevel);
+
+  const finalEXP = baseEXP * expModifier(PlayerProgression.level,monsterLevel);
+
+  PlayerProgression.gainExp(finalEXP);
+
+},3000);
+
+
+console.log("MMORPG progression module loaded");
+
+</script>
+
+
+2️⃣send me updated index.html file
