@@ -3091,10 +3091,19 @@ const _db   = firebase.firestore();
 let _currentUser = null;
 let _cloudSaveTimer = null;
 
+// ── Handle redirect result on page load ───────
+_auth.getRedirectResult().then(result => {
+  if (result && result.user) {
+    console.log('Signed in via redirect:', result.user.displayName);
+  }
+}).catch(err => {
+  console.error('Redirect result error:', err);
+});
+
 // ── Login button ──────────────────────────────
 document.getElementById('btn-google-login').onclick = () => {
   const provider = new firebase.auth.GoogleAuthProvider();
-  _auth.signInWithPopup(provider).catch(err => {
+  _auth.signInWithRedirect(provider).catch(err => {
     console.error('Login failed:', err);
     alert('Login failed: ' + err.message);
   });
