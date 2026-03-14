@@ -1,0 +1,156 @@
+You are modifying an existing HTML5 canvas MMORPG prototype.
+
+IMPORTANT RULES:
+- DO NOT modify any login or authentication code.
+- DO NOT change sprite art, sprite sheet format, or animation style.
+- DO NOT change existing asset files.
+- Only change UI layout and gameplay mechanics.
+- Maintain the current canvas rendering system and loop.
+- Maintain the current character sprite and monster sprite style.
+
+GOAL:
+Transform the UI and gameplay structure to resemble a simplified Lineage2M style MMORPG with a single on-screen player and a World of Warcraft style skill bar UI.
+
+CORE GAMEPLAY CHANGES:
+
+1. SINGLE PLAYER CHARACTER
+- Only one main player character appears on screen.
+- The player stays centered on the screen.
+- Monsters spawn around the player.
+- Camera does not scroll yet (map changes are handled separately).
+- Player auto attacks the nearest monster within attack range.
+
+2. AUTO FARM SYSTEM
+Implement idle auto farming similar to Lineage2M:
+- Character automatically targets nearest monster
+- Character auto attacks using basic attack
+- Attack speed based on player stats
+- Monster death gives EXP and item drops
+- EXP increases character level
+
+3. MONSTER SPAWN SYSTEM
+Monsters should:
+- Spawn randomly around the player
+- Have level values
+- Drop items based on monster level
+- Drop gold
+- Occasionally drop equipment
+
+4. EXPERIENCE PROGRESSION
+Implement a long progression curve:
+- EXP required increases per level
+- Monsters give EXP based on their level
+- Killing higher level monsters gives more EXP
+
+5. FIELD BOSS SYSTEM
+Add a field boss system:
+- Field bosses spawn on a timer
+- Example: every 5 minutes
+- Field boss has higher HP
+- Field boss drops diamonds currency
+
+6. BOTTOM MMO SKILL BAR UI
+Add a fixed UI bar at the bottom of the screen inspired by World of Warcraft.
+
+UI layout:
+
+-----------------------------------------
+| HP bar | MP bar | Level | EXP bar     |
+-----------------------------------------
+| Skill1 | Skill2 | Skill3 | Skill4 | Auto |
+-----------------------------------------
+
+Requirements:
+- Skill buttons clickable on mobile
+- Skill icons displayed as square buttons
+- Skill cooldown visual overlay
+- "Auto" button toggles auto farming
+
+7. SKILL SYSTEM
+Add 4 skill slots:
+- Basic attack
+- Active skill
+- Buff skill
+- Ultimate skill
+
+Skills should:
+- Have cooldown timers
+- Display cooldown overlay
+- Trigger animation when used
+
+8. GACHA SYSTEM (LINEAGE STYLE)
+
+Add two gacha systems:
+
+CLASS GACHA
+- Player can summon classes
+- Rarity tiers:
+Common
+Uncommon
+Rare
+Heroic
+Legendary
+
+AGATHION GACHA
+- Companion pets that give stat bonuses
+- Same rarity tiers
+- Display current active Agathion
+
+FUSION SYSTEM
+- Player can combine duplicates
+- Example: 3 commons → 1 higher tier chance
+
+9. MAP SYSTEM
+
+Add a map button on UI.
+
+Map behavior:
+- Opens full map overlay
+- Shows multiple zones
+- Zones have level requirements
+
+Example zones:
+Starter Field (1-10)
+Goblin Forest (10-20)
+Orc Valley (20-40)
+Dark Ruins (40-60)
+
+Players can enter any zone but monsters will be stronger.
+
+10. LOOT SYSTEM
+
+Monsters can drop:
+- Gold
+- Equipment
+- Upgrade materials
+- Rare items
+- Diamonds (boss only)
+
+11. MOBILE FIRST UI
+
+Optimize for:
+- Mobile screen
+- Touch controls
+- Large buttons
+- Bottom anchored UI
+
+12. DO NOT CHANGE
+
+Do not modify:
+- Login step flow
+- Current sprite graphics
+- Sprite animation logic
+- Canvas rendering style
+
+Only extend functionality.
+
+OUTPUT:
+Provide a single updated HTML file containing:
+- Canvas game logic
+- UI system
+- skill bar
+- auto farming
+- monster spawn system
+- map overlay
+- gacha system
+- boss spawn timer
